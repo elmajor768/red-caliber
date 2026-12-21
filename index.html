@@ -1277,7 +1277,7 @@ async function extractPDF(file) {
     for (let i=1; i<=doc.numPages; i++) {
       status('Reading ' + file.name + ' · page ' + i + ' / ' + doc.numPages);
       const p = await doc.getPage(i), raw = await p.getTextContent();
-      let text = raw.items.map(item => item.str ? item.str + (item.hasEOL ? '\n' : ' ') : '').join('').trim();
+      let text = raw.items.map(item => (item.str || '') + (item.hasEOL ? '\n' : '')).join('').trim();
       if ($('pdfReadMode').value!=='text' && text.replace(/\s/g,'').length < 50) {
         worker ||= await getOCR();
         const nativeVp=p.getViewport({scale:1});
@@ -1389,6 +1389,64 @@ function renderPreviewPage(){
 }
 $('previewPrev').onclick=()=>{if(previewPage>0){previewPage--;renderPreviewPage();}};
 $('previewNext').onclick=()=>{if((previewPage+1)*40<generated.length){previewPage++;renderPreviewPage();}};
+// Import separately keyed question banks without matching repeated numbers across chapters.
+function extractKeyedBank(text) {
+  const lines=text.split(/\r?\n/).map(x=>x.trim()).filter(x=>x&&!/^\[Page \d+\]$/i.test(x));
+  const questions=[], skipped=[], valid=[], sections=[];
+  let section=null,q=null,inKey=false;
+  const begin=name=>{section={name,questions:[],keys:new Map()};sections.push(section);inKey=false;};
+  const flush=()=>{if(q){section.questions.push(q);q=null;}};
+  const append=(a,b)=>a.endsWith('-')?a+b:a+(a?' ':'')+b;
+  for(let i=0;i<lines.length;i++){
+    const line=lines[i];
+    if(/^\[[^\]]+\.[^\]]+\]$/.test(line)){flush();begin('Imported questions');continue;}
+    if(/^\d+\s+(?:MCQs?|questions)\b/i.test(lines[i+1]||'')&&!/^[QS]\s*\d+/i.test(line)){
+      flush();begin(line);i++;continue;
+    }
+    if(!section)begin('Imported questions');
+    if(/^(?:slide\s+)?(?:answer\s*key|answers)\s*:?$/i.test(line)){flush();inKey=true;continue;}
+    if(/^slide questions\b/i.test(line)){flush();inKey=false;continue;}
+    if(inKey){
+      for(const m of line.matchAll(/\b([QS])\s*(\d+)\s*[:.)\-]?\s*([A-F]|[—–-])(?=\s|$)/gi)){
+        const id=m[1].toUpperCase()+Number(m[2]), key=m[3].toUpperCase();
+        if(section.keys.has(id)&&section.keys.get(id)!==key)section.keys.set(id,'');
+        else section.keys.set(id,key);
+      }
+      continue;
+    }
+    const head=line.match(/^([QS])\s*(\d+)\s*(?:[.):]\s*)?(.*)$/i);
+    if(head){
+      flush();
+      const tail=head[3].trim(), note=/^(?:IMPORTANT|NOX\b.*|College quiz)$/i.test(tail)?tail:'';
+      q={id:head[1].toUpperCase()+Number(head[2]),stem:note?'':tail,options:[],key:'',explanation:'',source:section.name+(note?' · '+note:''),section:section.name,topic:head[1].toUpperCase()==='S'?'Slide questions':'MCQs',mode:'stem'};continue;
+    }
+    if(!q)continue;
+    const inline=line.match(/^(?:correct\s+answer|answer|key)\s*[:\-]\s*([A-F])\b/i);
+    if(inline){q.key=inline[1].toUpperCase();q.mode='answer';continue;}
+    const source=line.match(/^Source\s*:\s*(.+)$/i);if(source){q.source+=' · '+source[1];continue;}
+    const exp=line.match(/^(?:explanation|rationale|tip)\s*[:\-]\s*(.*)$/i);
+    if(exp){q.explanation=append(q.explanation,exp[1]);q.mode='explanation';continue;}
+    const opt=line.match(/^\(?([A-F])(?:\s*[).:\-]\s*|\s+)(.+)$/);
+    if(opt&&'ABCDEF'.indexOf(opt[1])===q.options.length && !(q.options.length===0&&!q.stem)){
+      q.options.push(opt[2]);q.mode='option';continue;
+    }
+    if(q.mode==='stem')q.stem=append(q.stem,line);
+    else if(q.mode==='option')q.options[q.options.length-1]=append(q.options.at(-1),line);
+    else if(q.mode==='explanation')q.explanation=append(q.explanation,line);
+  }
+  flush();
+  for(const s of sections){
+    const counts=new Map();for(const item of s.questions)counts.set(item.id,(counts.get(item.id)||0)+1);
+    for(const item of s.questions){
+      questions.push(item);const table=s.keys.get(item.id);
+      item.key=table===undefined?item.key:table;
+      if(counts.get(item.id)>1||!item.key||!/[A-F]/.test(item.key)){skipped.push(s.name+' '+item.id);continue;}
+      try{normalizeQuestion(item,valid.length);valid.push(item);}catch(e){skipped.push(s.name+' '+item.id);}
+    }
+  }
+  return {valid,skipped,found:questions.length};
+}
+
 function extractExisting(text) {
   let qs=[], q=null, mode='stem', lastOption=-1;
   const flush = () => { if(q && q.key && q.options.length>=2 && 'ABCDEF'.indexOf(q.key)<q.options.length) qs.push(q); q=null; mode='stem'; lastOption=-1; };
@@ -1448,8 +1506,15 @@ $('lectureFiles').addEventListener('change', async e=>{
   }finally{toggleBusy(false);e.target.value='';}
 });
 $('extractMCQ').onclick=()=>{
-  try{preview(extractExisting($('lectureText').value),$('lectureName').value);}
-  catch(e){status('No complete existing MCQs found. Use numbered questions, A. to D. options, and an explicit Answer: B line.','error');}
+  try{
+    const text=$('lectureText').value;
+    const keyed=/^(?:slide\s+)?(?:answer\s*key|answers)\s*:?\s*$/im.test(text)?extractKeyedBank(text):null;
+    if(keyed&&keyed.found){
+      if(!keyed.valid.length)throw new Error('No questions with a valid matching answer key found.');
+      preview(keyed.valid,$('lectureName').value);
+      if(keyed.skipped.length)status(keyed.valid.length+' questions ready to review. '+keyed.skipped.length+' skipped (missing or invalid answer/key): '+keyed.skipped.slice(0,12).join('; ')+(keyed.skipped.length>12?'…':''),'success');
+    }else preview(extractExisting(text),$('lectureName').value);
+  }catch(e){status('Could not import complete questions. Use numbered questions, A–F options, and either an Answer: B line or a matching answer-key table. '+e.message,'error');}
 };
 $('addGenerated').onclick=()=>{
   try{
