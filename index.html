@@ -559,17 +559,17 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     <div class="toolbar"><div class="field"><label for="ocrLang">Scanned document language</label><select id="ocrLang"><option value="eng">English</option><option value="ara">Arabic</option><option value="eng+ara">English + Arabic</option></select></div><div class="field"><label for="pdfReadMode">PDF reading</label><select id="pdfReadMode"><option value="auto">Auto (text + OCR)</option><option value="text">Fast (text only)</option></select></div></div>
     <div id="uploadStatus" class="upload-state" role="status" aria-live="polite">Select a file to begin.</div>
     <label for="lectureText" style="margin-top:12px">Question-bank text</label>
-    <textarea id="lectureText" rows="7" placeholder="Extracted text appears here. Edit it or paste existing numbered MCQs and answers."></textarea>
+    <textarea id="lectureText" rows="7" placeholder="Extracted text appears here. Edit it or paste numbered MCQs or written questions. Use # Chapter and ## Topic for headings."></textarea>
     <div class="gen-grid">
       <div><label for="lectureName">Bank name</label><input id="lectureName" class="txt" type="text" placeholder="Lecture name"></div>
     </div>
     <div class="toolbar">
-      <button id="extractMCQ" type="button">Import existing MCQs</button>
+      <button id="extractMCQ" type="button">Import questions</button>
       <button id="clearLecture" type="button">Clear text</button>
     </div>
     <div id="generatedPanel" class="hidden" style="margin-top:16px">
-      <h3>Review questions before adding</h3><p class="note">Check the imported questions and answer keys against your source.</p>
-      <div class="preview-pager"><button type="button" id="previewPrev">Previous 40</button><span id="previewRange"></span><button type="button" id="previewNext">Next 40</button></div><div id="generatedList"></div>
+      <h3>Review questions before adding</h3><p class="note">Check chapter names, written questions and any supplied answer keys against your source.</p>
+      <div id="previewChapters" class="note" style="white-space:pre-line"></div><div class="preview-pager"><button type="button" id="previewPrev">Previous 40</button><span id="previewRange"></span><button type="button" id="previewNext">Next 40</button></div><div id="generatedList"></div>
       <div class="toolbar"><button type="button" class="primary" id="addGenerated">Add selected questions to bank</button><button type="button" id="discardGenerated">Discard preview</button></div>
     </div>
   </section>
@@ -584,7 +584,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       <div class="field"><label for="topic">Topic</label><select id="topic"></select></div>
       <div class="field"><label for="subset">Questions</label><select id="subset">
         <option value="all">All questions</option><option value="mcq">MCQs only</option><option value="case">Clinical cases only</option>
-        <option value="written">Written theory only</option><option value="wrong">Incorrect only</option><option value="flag">Flagged only</option>
+        <option value="written">Written theory only</option><option value="nokey">Without supplied answer</option><option value="wrong">Incorrect only</option><option value="flag">Flagged only</option>
         <option value="unanswered">Unanswered</option><option value="rapid">Rapid revision</option></select></div>
       <div class="field"><label for="bank">Source</label><select id="bank"></select></div>
       <div class="field"><label for="batch">Batch</label><select id="batch"><option value="0">All</option><option>10</option><option>20</option><option>30</option><option>50</option></select></div>
@@ -623,7 +623,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       <datalist id="secList"></datalist><datalist id="topList"></datalist>
       <label for="nqStem" style="margin-top:12px">Question</label><textarea id="nqStem" rows="3"></textarea>
       <label for="nqOpts" style="margin-top:12px">Options (one per line, 2 to 6; leave empty for a written question)</label><textarea id="nqOpts" rows="4"></textarea>
-      <div class="toolbar"><div class="field"><label for="nqKey">Correct letter(s)</label><input class="txt" id="nqKey" placeholder="B"></div></div>
+      <div class="toolbar"><div class="field"><label for="nqKey">Correct letter(s) (optional)</label><input class="txt" id="nqKey" placeholder="B"></div></div>
       <label for="nqExp" style="margin-top:12px">Tip / explanation (optional)</label><textarea id="nqExp" rows="3"></textarea>
       <div class="toolbar"><button class="primary" id="nqAdd">Add question</button><span class="note" id="nqMsg"></span></div>
     </details>
@@ -650,7 +650,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     <div class="progress"><div id="bar"></div></div>
     <h2 class="question" id="stem"></h2>
     <div id="choices"></div>
-    <div id="casebox" class="hidden"><label for="caseanswer">Your written answer (not automatically graded)</label><textarea id="caseanswer" rows="7" placeholder="Write your clinical reasoning and answers to the subquestions."></textarea></div>
+    <div id="casebox" class="hidden"><label for="caseanswer">Your written answer (not automatically graded)</label><textarea id="caseanswer" rows="7" placeholder="Write your answer here."></textarea></div>
     <div id="feedback" class="hidden"></div>
     <div class="source" id="source"></div>
     <div class="nav"><button id="prev">Previous</button><button id="skip">Skip</button><div class="spacer"></div><button class="primary" id="submit">Submit answer</button><button id="next">Next</button><button id="finish">Finish session</button></div>
@@ -982,6 +982,7 @@ PM.config = {
       && (cfg.scope === 'All' || q.scope === cfg.scope)
       && (cfg.bank === 'all' || q.sourceId === cfg.bank));
     if (['mcq', 'case', 'written'].includes(cfg.subset)) pool = pool.filter(q => q.kind === cfg.subset);
+    else if (cfg.subset === 'nokey') pool=pool.filter(q=>q.kind==='mcq'?!q.accepted.length:!q.explanation);
     else if (cfg.subset === 'wrong') pool = pool.filter(q => latest(q.id)?.correct === false);
     else if (cfg.subset === 'flag') pool = pool.filter(q => data.flags.includes(q.id));
     else if (cfg.subset === 'unanswered') pool = pool.filter(q => !hist(q.id).length);
@@ -1044,7 +1045,7 @@ PM.config = {
       b.innerHTML = '<span class="letter">' + l + '<\/span><span>' + esc(opt) + '<\/span>';
       b.disabled = !!a || S.finished; b.onclick = () => { selected = l; $('choices').querySelectorAll('.choice').forEach(c=>c.classList.toggle('selected',c===b)); $('submit').disabled=false; }; $('choices').append(b);
     });
-    $('submit').disabled = !!a || S.finished || (q.kind === 'mcq' && !selected);
+    $('submit').disabled = !!a || S.finished || (q.kind === 'mcq' ? !selected : !$('caseanswer').value.trim());
     $('submit').textContent = a ? 'Submitted' : 'Submit answer';
     $('prev').disabled = S.pos === 0; $('next').disabled = S.pos === S.ids.length - 1;
     $('skip').disabled = !!a || S.finished; $('finish').disabled = S.finished;
@@ -1053,9 +1054,11 @@ PM.config = {
     if (revealed) {
       const graded = q.kind === 'mcq' && q.accepted.length, good = graded && a.correct;
       f.className = 'feedback' + (graded ? (good ? ' good' : ' bad') : '');
-      if (q.kind !== 'mcq') {
+      if (q.kind !== 'mcq'&&!q.explanation) { f.textContent='Response recorded · Not automatically graded.'; } else if (q.kind !== 'mcq') {
         f.innerHTML = '<strong>Model answer / self-assessment<\/strong><p>' + esc(q.explanation || 'No model answer supplied.') + '<\/p><p class="muted">' + (q.lecture ? 'Lecture pp. ' + esc(q.lecture) + ' · ' : '') + 'Self-graded (not included in MCQ accuracy).<\/p><div class="row"><button id="casegood">I got it right<\/button><button id="casebad">Needs revision<\/button><\/div>' + (a.correct !== null ? '<p class="muted">Self-assessed: ' + (a.correct ? 'correct' : 'needs revision') + '<\/p>' : '');
         setTimeout(() => { for (const [id, val] of [['casegood', true], ['casebad', false]]) { const b = $(id); if (b) b.onclick = () => { a.correct = val; const h = hist(q.id); h[h.length - 1].correct = val; save(); render(); }; } }, 0);
+      } else if(!q.accepted.length){
+        f.textContent='Response recorded · Not graded.';
       } else {
         const ownOpt = esc(q.options[letters.indexOf(a.answer)] || '');
         f.innerHTML = '<strong>' + (graded ? (good ? 'Correct' : 'Incorrect') : 'Ambiguous — not scored') + '<\/strong><p>Your answer: ' + esc(a.answer) + '. ' + ownOpt + '<\/p><p>' +
@@ -1176,8 +1179,8 @@ PM.config = {
     let key = '-', accepted = [];
     if (opts.length) {
       accepted = [...new Set(($('nqKey').value.toUpperCase().match(/[A-F]/g) || []))].filter(l => letters.indexOf(l) < opts.length);
-      if (!accepted.length) return msg('Enter the correct letter, for example B.');
-      key = accepted[0];
+      if ($('nqKey').value.trim()&&!accepted.length) return msg('Enter a valid letter or leave blank.');
+      key = accepted[0]||'-';
     }
     const q = { id: 'my-questions-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), section: $('nqSection').value.trim() || 'My Questions',
       topic: $('nqTopic').value.trim() || 'General', kind: opts.length ? 'mcq' : 'written', stem, options: opts, key, accepted,
@@ -1196,8 +1199,8 @@ PM.config = {
 
   /* ---------- 7. Report ---------- */
   function report() {
-    const mcqs = QUESTIONS.filter(q => q.kind === 'mcq');
-    const rows = topics.map(t => { const p = mcqs.filter(q => q.topic === t), a = p.filter(q => first(q.id)), r = a.filter(q => first(q.id).correct).length; return { t, n: a.length, r, w: a.length - r, all: p.length }; });
+    const mcqs = QUESTIONS.filter(q => q.kind === 'mcq' && q.accepted.length);
+    const rows = [...new Set(mcqs.map(q=>q.section+' · '+q.topic))].map(t => { const p = mcqs.filter(q => q.section+' · '+q.topic === t), a = p.filter(q => first(q.id)), r = a.filter(q => first(q.id).correct).length; return { t, n: a.length, r, w: a.length - r, all: p.length }; });
     const attempt = mcqs.filter(q => first(q.id)), right = attempt.filter(q => first(q.id).correct).length, last = attempt.filter(q => latest(q.id)?.correct).length;
     const wrong = QUESTIONS.filter(q => latest(q.id)?.correct === false), retry = QUESTIONS.filter(q => hist(q.id).filter(x => x.correct === false).length > 1);
     const pct = (a, b) => b ? Math.round(a / b * 100) + '%' : '—';
@@ -1205,7 +1208,7 @@ PM.config = {
     $('report').classList.remove('hidden');
     $('report').innerHTML = '<h2>Performance and revision plan<\/h2><div class="row"><span class="badge">First-attempt: ' + right + '/' + attempt.length + ' (' + (attempt.length ? Math.round(right / attempt.length * 100) : 0) + '%)<\/span><span class="badge">Latest: ' + last + '/' + attempt.length + '<\/span><span class="badge">' + wrong.length + ' items still incorrect<\/span><span class="badge">' + data.flags.length + ' flagged<\/span><\/div>' +
       (S?.timer ? '<p class="report-time">Session time: '+Clock.format(Clock.snapshot(S.timer).elapsedMs)+(S.finishReason==='time'?' · Automatically finished when time expired':'')+'</p>' : '') +
-      '<p>Session answered '  + (S ? Object.keys(S.answers).length : 0) + '/' + (S?.ids.length || 0) + ' · skipped ' + (S?.skipped.length || 0) + ' · unattempted MCQs ' + mcqs.filter(q => !hist(q.id).length).length + '. Written cases self-assessed separately.<\/p>' +
+      '<p>Session answered '  + (S ? Object.keys(S.answers).length : 0) + '/' + (S?.ids.length || 0) + ' · skipped ' + (S?.skipped.length || 0) + ' · unattempted MCQs ' + mcqs.filter(q => !hist(q.id).length).length + '. Unkeyed and written questions are excluded from MCQ accuracy.<\/p>' +
       '<h3>First-attempt topic breakdown<\/h3><div class="tablewrap"><table><thead><tr><th>Topic<\/th><th>Attempted<\/th><th>Correct<\/th><th>Wrong<\/th><th>Accuracy<\/th><th>Revision<\/th><\/tr><\/thead><tbody>' +
       rows.map(x => '<tr><td>' + esc(x.t) + '<\/td><td>' + x.n + '/' + x.all + '<\/td><td>' + x.r + '<\/td><td>' + x.w + '<\/td><td>' + pct(x.r, x.n) + '<\/td><td>' + (x.n < 3 ? 'Insufficient attempts' : x.w ? 'Review missed concepts' : 'No recorded mistakes') + '<\/td><\/tr>').join('') +
       '<\/tbody><\/table><\/div><h3>By source<\/h3><p class="note">Each question belongs to one source file.<\/p><div class="tablewrap"><table><tr><th>Source<\/th><th>Attempted<\/th><th>Correct<\/th><th>Wrong<\/th><th>Accuracy<\/th><\/tr>' + srcRows + '<\/table><\/div>' +
@@ -1220,7 +1223,7 @@ PM.config = {
   }
 
   /* ---------- 8. Go ---------- */
-  if (!QUESTIONS.length) { S=null; save(); $('quiz').classList.add('hidden'); $('stats').innerHTML = '<div class="card empty-state"><strong>Your question bank is empty.</strong><span>Import existing MCQs or add questions to start a session.</span><a href="#studio">Open Question Studio</a></div>'; updateClock(); return; }
+  if (!QUESTIONS.length) { S=null; save(); $('quiz').classList.add('hidden'); $('stats').innerHTML = '<div class="card empty-state"><strong>Your question bank is empty.</strong><span>Import existing questions or add questions to start a session.</span><a href="#studio">Open Question Studio</a></div>'; updateClock(); return; }
   if (S && S.ids?.length && S.ids.every(id => byId(id))) {
     $('mode').value = S.mode; updateStartLabel(); $('scope').value = S.scope; $('section').value = S.section || 'All sections';
     $('bank').value = S.bank || 'all'; updateTopics(); $('topic').value = S.topic; $('subset').value = S.subset; $('batch').value = S.batch; window.RCTheme.session(S.mode,S.finished); render();
@@ -1268,6 +1271,21 @@ async function getOCR() {
     logger: m => { if (m.status === 'recognizing text' && Date.now()-lastUpdate>250){lastUpdate=Date.now();status('OCR in progress: ' + Math.round(m.progress * 100) + '%');} }
   });
 }
+function pdfTextWithHeadings(items) {
+  const rows=[];let row='',size=0;
+  for(const it of items){
+    row+=it.str||'';if(it.str?.trim())size=Math.max(size,it.height||0);
+    if(it.hasEOL){if(row.trim())rows.push({text:row.trim(),size});row='';size=0;}
+  }
+  if(row.trim())rows.push({text:row.trim(),size});
+  const sizes=rows.filter(r=>r.text.length>30&&r.size>0).map(r=>r.size).sort((a,b)=>a-b);
+  const body=sizes[Math.floor(sizes.length/2)]||0;
+  return rows.map((r,i)=>{
+    const t=r.text,next=rows[i+1]?.text||'';
+    const title=body&&r.size>=body*1.25&&t.length<=100&&/^[\p{L}]/u.test(t)&&!/[?!.;]$/.test(t)&&!/^(?:[QS]\s*\d+|question\s*\d+|[A-F]\s*[).:\-\s]|(?:slide\s+)?(?:answer\s*key|answers)|slide questions|source:)/i.test(t)&&(/^(?:Q(?:uestion)?|S)?\s*\d+\s*(?:[.):\-]|$|\s)|^\d+\s+(?:MCQs?|questions)/i.test(next));
+    return (title?'# ':'')+t;
+  }).join('\n');
+}
 async function extractPDF(file) {
   const pdfjs = await getPdfReader();
   const doc = await pdfjs.getDocument({data: new Uint8Array(await file.arrayBuffer()), isEvalSupported:false}).promise;
@@ -1277,7 +1295,7 @@ async function extractPDF(file) {
     for (let i=1; i<=doc.numPages; i++) {
       status('Reading ' + file.name + ' · page ' + i + ' / ' + doc.numPages);
       const p = await doc.getPage(i), raw = await p.getTextContent();
-      let text = raw.items.map(item => (item.str || '') + (item.hasEOL ? '\n' : '')).join('').trim();
+      let text = pdfTextWithHeadings(raw.items);
       if ($('pdfReadMode').value!=='text' && text.replace(/\s/g,'').length < 50) {
         worker ||= await getOCR();
         const nativeVp=p.getViewport({scale:1});
@@ -1345,14 +1363,17 @@ async function extractOffice(file, ext) {
   return sheets.join('\n\n');
 }
 function normalizeQuestion(raw, i) {
-  if (!raw || typeof raw !== 'object') throw new Error('Question ' + (i+1) + ' is invalid.');
-  const stem = clean(raw.stem), options = Array.isArray(raw.options) ? raw.options.map(clean) : [];
-  const key=clean(raw.key).toUpperCase();
-  if (!stem || options.length < 2 || options.length > 6 || options.some(x=>!x) || new Set(options.map(x=>x.toLowerCase())).size !== options.length || !/^[A-F]$/.test(key) || 'ABCDEF'.indexOf(key)>=options.length)
-    throw new Error('Question ' + (i+1) + ' must have distinct options and a valid answer key.');
-  const explanation=clean(raw.explanation), tip=clean(raw.tip);
-  return {section:clean(raw.section)||'Imported lectures',topic:clean(raw.topic)||'General',kind:'mcq',scope:'Direct',stem,options,key,accepted:[key],
-    explanation:explanation+(tip ? (explanation?'\n\n':'')+'Tip: '+tip : ''), lecture:clean(raw.source||raw.lecture),official:false};
+  if (!raw || typeof raw !== 'object') throw new Error('Question '+(i+1)+' is invalid.');
+  const stem=clean(raw.stem),options=Array.isArray(raw.options)?raw.options.map(clean):[];
+  const kind=options.length?'mcq':raw.kind==='case'?'case':'written';
+  if(!stem||options.length===1||options.length>6||options.some(x=>!x)||new Set(options.map(x=>x.toLowerCase())).size!==options.length)
+    throw new Error('Question '+(i+1)+' has invalid text or options.');
+  let key=clean(raw.key).toUpperCase();
+  if(kind!=='mcq'||!/^[A-F]$/.test(key)||'ABCDEF'.indexOf(key)>=options.length)key='';
+  const accepted=key?[key]:[];
+  const explanation=clean(raw.explanation),tip=clean(raw.tip);
+  return {section:clean(raw.section)||'Imported lectures',topic:clean(raw.topic)||'General',kind,scope:'Direct',stem,options,key,accepted,
+    explanation:explanation+(tip ? (explanation?'\n\n':'')+'Tip: '+tip : ''),lecture:clean(raw.source||raw.lecture),official:false};
 }
 function saveSource(name, raw) {
   const qs=raw.map(normalizeQuestion);
@@ -1366,12 +1387,15 @@ function saveSource(name, raw) {
   location.reload();
 }
 function preview(raw,name) {
-  if (!Array.isArray(raw)||!raw.length) throw new Error('No complete MCQs found.');
+  if (!Array.isArray(raw)||!raw.length) throw new Error('No recognizable questions found.');
   generated=raw.map(normalizeQuestion);
   if (name && !$('lectureName').value.trim()) $('lectureName').value=name;
   checkedQuestions=generated.map(()=>true);previewPage=0;renderPreviewPage();
   $('generatedPanel').classList.remove('hidden');
-  status(generated.length+' questions ready to review.','success');
+  const grouped=new Map();generated.forEach(q=>grouped.set(q.section,(grouped.get(q.section)||0)+1));
+  $('previewChapters').textContent=[...grouped].map(([name,n])=>name+' · '+n).join('\n');
+  const ungraded=generated.filter(q=>q.kind==='mcq'?!q.key:!q.explanation).length, written=generated.filter(q=>q.kind!=='mcq').length;
+  status(generated.length+' questions ready to review · '+grouped.size+' sections · '+written+' written/case · '+ungraded+' without supplied answer.','success');
 }
 function renderPreviewPage(){
   const list=$('generatedList'),frag=document.createDocumentFragment(),start=previewPage*40,end=Math.min(generated.length,start+40);
@@ -1380,7 +1404,8 @@ function renderPreviewPage(){
     const label=document.createElement('label'), check=document.createElement('input'); check.type='checkbox'; check.checked=checkedQuestions[i]; check.dataset.index=i;check.onchange=()=>{checkedQuestions[i]=check.checked;};
     label.append(check,document.createTextNode((i+1)+'. '+q.stem)); row.append(label);
     q.options.forEach((opt,j)=>{const p=document.createElement('p');p.textContent='ABCDEF'[j]+'. '+opt+(q.key==='ABCDEF'[j]?' ✓':''); row.append(p);});
-    const p=document.createElement('p'); p.className='note'; p.textContent=q.explanation||'No explanation was provided.';row.append(p);
+    const p=document.createElement('p'); p.className='note'; p.textContent=q.section+' · '+q.topic+(q.kind!=='mcq'?' · Written response':'');row.append(p);
+    if(q.explanation){const exp=document.createElement('p');exp.textContent=q.explanation;row.append(exp);}
     if(q.lecture){const src=document.createElement('p');src.className='note';src.textContent='Source: '+q.lecture;row.append(src);}
     frag.append(row);
   });
@@ -1389,45 +1414,67 @@ function renderPreviewPage(){
 }
 $('previewPrev').onclick=()=>{if(previewPage>0){previewPage--;renderPreviewPage();}};
 $('previewNext').onclick=()=>{if((previewPage+1)*40<generated.length){previewPage++;renderPreviewPage();}};
-// Import separately keyed question banks without matching repeated numbers across chapters.
-function extractKeyedBank(text) {
-  const lines=text.split(/\r?\n/).map(x=>x.trim()).filter(x=>x&&!/^\[Page \d+\]$/i.test(x));
-  const questions=[], skipped=[], valid=[], sections=[];
-  let section=null,q=null,inKey=false;
-  const begin=name=>{section={name,questions:[],keys:new Map()};sections.push(section);inKey=false;};
+// Preserve chapter headings, question types and original answer keys.
+function extractExisting(text) {
+  const lines=text.split(/\r?\n/).map(x=>x.trim()).filter(x=>x&&!/^\[(?:Page|Slide|Sheet) \d+\]$/i.test(x));
+  const valid=[], skipped=[], sections=[];
+  let section=null,q=null,inKey=false,topic='General';
+  const begin=name=>{section={name,questions:[],keys:new Map()};sections.push(section);topic='General';inKey=false;};
   const flush=()=>{if(q){section.questions.push(q);q=null;}};
   const append=(a,b)=>a.endsWith('-')?a+b:a+(a?' ':'')+b;
+  const headOf=line=>line.match(/^(Q(?:uestion)?|S)\s*(\d+)\s*(?:[.):\-]\s*)?(.*)$/i)||line.match(/^()([1-9]\d{0,3})\s*[.):\-](?:\s+|$)(.*)$/);
+  const isTitle=line=>line.length<=100&&!/\bpage(?:\s+\d+)?$/i.test(line)&&/^[\p{L}]/u.test(line)&&!/[?!.;]$/.test(line)&&!/^([A-F])\s*[).:\-\s]|^(?:source|answer|key|explanation|rationale|tip)\s*[:\-]|^(?:slide )?answer\s*key/i.test(line)&&line.split(/\s+/).length<=10;
   for(let i=0;i<lines.length;i++){
-    const line=lines[i];
+    const line=lines[i], next=lines[i+1]||'';
     if(/^\[[^\]]+\.[^\]]+\]$/.test(line)){flush();begin('Imported questions');continue;}
-    if(/^\d+\s+(?:MCQs?|questions)\b/i.test(lines[i+1]||'')&&!/^[QS]\s*\d+/i.test(line)){
-      flush();begin(line);i++;continue;
-    }
     if(!section)begin('Imported questions');
-    if(/^(?:slide\s+)?(?:answer\s*key|answers)\s*:?$/i.test(line)){flush();inKey=true;continue;}
-    if(/^slide questions\b/i.test(line)){flush();inKey=false;continue;}
+    if(/^(?:slide\s+)?(?:answer\s*key|answers|correct answers)\s*:?$/i.test(line)){flush();inKey=true;continue;}
+    if(/^slide questions\b/i.test(line)){flush();inKey=false;topic='Slide questions';continue;}
+    if(/^(?:written(?: theory)?|short[- ]answer|essay|long[- ]answer|clinical case|multiple choice|MCQ)\s*(?:questions?|section)?\s*:?$/i.test(line)){
+      flush();topic=line.replace(/:$/,'');inKey=false;continue;
+    }
+    const marked=line.match(/^(#{1,3})\s+(.+)$/), labelled=line.match(/^(?:chapter|section|unit|topic)(?:\s+(?:\d+|[IVX]+)(?:\s*[:.\-–])?|\s*[:.\-–])(?:\s+.*)?$/i);
+    const heading=(marked?marked[2]:labelled?line:null)||(/^\d+\s+(?:MCQs?|questions)\b/i.test(next)&&!headOf(line)?line:null)||
+      (headOf(next)&&isTitle(line)&&!headOf(line)&&(!q||q.options.length>=2||q.mode==='answer'||q.mode==='explanation')&&(!inKey||!/^\s*(?:[A-F]|[—–-])(?:\s|$)/i.test(headOf(next)?.[3]||''))&&/^(?:[\p{Lu}][\p{L}\s&(),/–-]*|[\p{Script=Arabic}\s]+)$/u.test(line)?line:null);
+    if(heading){
+      flush();if(marked&&marked[1].length>1){topic=heading;inKey=false;}
+      else if(section.name!==heading)begin(heading);
+      else inKey=false;
+      if(/^\d+\s+(?:MCQs?|questions)\b/i.test(next))i++;
+      continue;
+    }
     if(inKey){
-      for(const m of line.matchAll(/\b([QS])\s*(\d+)\s*[:.)\-]?\s*([A-F]|[—–-])(?=\s|$)/gi)){
-        const id=m[1].toUpperCase()+Number(m[2]), key=m[3].toUpperCase();
+      // A question appearing after an answer table may start an unlabelled next group. Never cross-match keys.
+      const h=headOf(line);
+      if(h&&h[3]&&!/^(?:[A-F]|[—–-])(?:\s|$)/i.test(h[3])){begin('Imported questions · next group');i--;continue;}
+      for(const m of line.matchAll(/(?:^|\s)(Q(?:uestion)?|S)?\s*(\d+)\s*[:.)\-]?\s*([A-F]|[—–-])(?=\s|$)/gi)){
+        const id=(m[1]?.toUpperCase().startsWith('S')?'S':'Q')+Number(m[2]),key=m[3].toUpperCase();
         if(section.keys.has(id)&&section.keys.get(id)!==key)section.keys.set(id,'');
         else section.keys.set(id,key);
       }
       continue;
     }
-    const head=line.match(/^([QS])\s*(\d+)\s*(?:[.):]\s*)?(.*)$/i);
+    const head=headOf(line);
     if(head){
       flush();
       const tail=head[3].trim(), note=/^(?:IMPORTANT|NOX\b.*|College quiz)$/i.test(tail)?tail:'';
-      q={id:head[1].toUpperCase()+Number(head[2]),stem:note?'':tail,options:[],key:'',explanation:'',source:section.name+(note?' · '+note:''),section:section.name,topic:head[1].toUpperCase()==='S'?'Slide questions':'MCQs',mode:'stem'};continue;
+      const id=(head[1]?.toUpperCase().startsWith('S')?'S':'Q')+Number(head[2]);
+      q={id,stem:note?'':tail,options:[],key:'',explanation:'',source:section.name+' · '+id+(note?' · '+note:''),section:section.name,topic:topic==='General'?(id.startsWith('S')?'Slide questions':'General'):topic,mode:'stem'};continue;
     }
     if(!q)continue;
-    const inline=line.match(/^(?:correct\s+answer|answer|key)\s*[:\-]\s*([A-F])\b/i);
-    if(inline){q.key=inline[1].toUpperCase();q.mode='answer';continue;}
+    const ans=line.match(/^(?:correct\s+answer|model\s+answer|answer|key)\s*[:\-]\s*(.*)$/i);
+    if(ans){
+      const a=ans[1].trim(), letter=a.match(/^\(?([A-F])(?:\b|\))/i);
+      if(q.options.length){if(letter)q.key=letter[1].toUpperCase();q.mode='answer';}
+      else if(!/^(?:null|none|n\/a|no answer|[-—–])?$/i.test(a)){q.explanation=append(q.explanation,a);q.mode='explanation';}
+      else q.mode='answer';
+      continue;
+    }
     const source=line.match(/^Source\s*:\s*(.+)$/i);if(source){q.source+=' · '+source[1];continue;}
     const exp=line.match(/^(?:explanation|rationale|tip)\s*[:\-]\s*(.*)$/i);
     if(exp){q.explanation=append(q.explanation,exp[1]);q.mode='explanation';continue;}
     const opt=line.match(/^\(?([A-F])(?:\s*[).:\-]\s*|\s+)(.+)$/);
-    if(opt&&'ABCDEF'.indexOf(opt[1])===q.options.length && !(q.options.length===0&&!q.stem)){
+    if(opt&&'ABCDEF'.indexOf(opt[1])===q.options.length && !(q.options.length===0&&!q.stem)&&q.mode!=='explanation'&&q.mode!=='answer'){
       q.options.push(opt[2]);q.mode='option';continue;
     }
     if(q.mode==='stem')q.stem=append(q.stem,line);
@@ -1438,38 +1485,17 @@ function extractKeyedBank(text) {
   for(const s of sections){
     const counts=new Map();for(const item of s.questions)counts.set(item.id,(counts.get(item.id)||0)+1);
     for(const item of s.questions){
-      questions.push(item);const table=s.keys.get(item.id);
-      item.key=table===undefined?item.key:table;
-      if(counts.get(item.id)>1||!item.key||!/[A-F]/.test(item.key)){skipped.push(s.name+' '+item.id);continue;}
+      const table=s.keys.get(item.id);
+      if(table!==undefined)item.key=counts.get(item.id)>1?'':table;
+      if(!/^[A-F]$/.test(item.key)||'ABCDEF'.indexOf(item.key)>=item.options.length)item.key='';
+      item.kind=item.options.length?'mcq':/^clinical case/i.test(item.topic)?'case':'written';
+      if(item.topic==='General')item.topic=item.kind==='mcq'?'MCQs':item.kind==='case'?'Clinical cases':'Written';
       try{normalizeQuestion(item,valid.length);valid.push(item);}catch(e){skipped.push(s.name+' '+item.id);}
     }
   }
-  return {valid,skipped,found:questions.length};
+  return {valid,skipped};
 }
 
-function extractExisting(text) {
-  let qs=[], q=null, mode='stem', lastOption=-1;
-  const flush = () => { if(q && q.key && q.options.length>=2 && 'ABCDEF'.indexOf(q.key)<q.options.length) qs.push(q); q=null; mode='stem'; lastOption=-1; };
-  for (const line of text.split(/\r?\n/).map(x=>x.trim()).filter(Boolean)) {
-    if (/^\[(?:Page \d+|Slide \d+|Sheet \d+|[^\]]+\.[^\]]+)\]$/.test(line)) continue;
-    const question=line.match(/^(?:Q(?:uestion)?\s*)?(\d+)\s*[.):\-]\s*(.+)$/i);
-    const opt=line.match(/^\(?([A-F])\s*[).:\-]\s*(.+)$/i);
-    const ans=line.match(/^(?:correct\s+answer|answer|key)\s*[:\-]\s*([A-F])(?:\b|[).])/i);
-    const exp=line.match(/^(?:explanation|rationale|tip)\s*[:\-]\s*(.*)$/i);
-    if (question) { flush();q={stem:question[2], options:[],key:'',explanation:''};continue; }
-    if (!q) continue;
-    if (ans) { q.key=ans[1].toUpperCase();mode='answer';continue; }
-    if (opt) {
-      const idx='ABCDEF'.indexOf(opt[1].toUpperCase());
-      if(idx===q.options.length){q.options.push(opt[2]);lastOption=idx;mode='option';}continue;
-    }
-    if(exp){q.explanation+=(q.explanation?'\n':'')+exp[1];mode='explanation';continue;}
-    if(mode==='stem')q.stem+=' '+line;
-    else if(mode==='option'&&lastOption>=0)q.options[lastOption]+=' '+line;
-    else if(mode==='explanation')q.explanation+=' '+line;
-  }
-  flush();return qs;
-}
 function toggleBusy(state) {
   busy=state; ['lectureFiles','extractMCQ','clearLecture','addGenerated','discardGenerated','lectureText','lectureName','ocrLang','pdfReadMode'].forEach(id=>$(id).disabled=state);
 }
@@ -1507,14 +1533,11 @@ $('lectureFiles').addEventListener('change', async e=>{
 });
 $('extractMCQ').onclick=()=>{
   try{
-    const text=$('lectureText').value;
-    const keyed=/^(?:slide\s+)?(?:answer\s*key|answers)\s*:?\s*$/im.test(text)?extractKeyedBank(text):null;
-    if(keyed&&keyed.found){
-      if(!keyed.valid.length)throw new Error('No questions with a valid matching answer key found.');
-      preview(keyed.valid,$('lectureName').value);
-      if(keyed.skipped.length)status(keyed.valid.length+' questions ready to review. '+keyed.skipped.length+' skipped (missing or invalid answer/key): '+keyed.skipped.slice(0,12).join('; ')+(keyed.skipped.length>12?'…':''),'success');
-    }else preview(extractExisting(text),$('lectureName').value);
-  }catch(e){status('Could not import complete questions. Use numbered questions, A–F options, and either an Answer: B line or a matching answer-key table. '+e.message,'error');}
+    const result=extractExisting($('lectureText').value);
+    if(!result.valid.length)throw new Error('No recognizable numbered questions. Add headings as # Chapter and number each question.');
+    preview(result.valid,$('lectureName').value);
+    if(result.skipped.length)status($('uploadStatus').textContent+' · '+result.skipped.length+' malformed item(s) skipped. Review the extracted text.','error');
+  }catch(e){status('Could not import questions. '+e.message,'error');}
 };
 $('addGenerated').onclick=()=>{
   try{
