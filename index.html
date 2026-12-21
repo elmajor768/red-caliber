@@ -241,7 +241,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 
 /* Three distinct palette directions. */
 html[data-theme] {--theme-accent:#ff344e;--theme-accent2:#ab102b;--theme-soft:#ff8a98;--theme-glow:#ed18322a;--theme-border:#773043;--theme-line:#493139;--theme-panel:#151416;--theme-panel2:#20171b;--theme-input:#100e10;--theme-text:#f7f5f6;--theme-muted:#c1b7ba;--theme-bg:#100e10;--theme-radius:10px;--theme-font:Space Grotesk,Inter,sans-serif}
-html[data-theme] body{background-attachment:fixed;background-size:640px 480px,auto,640px auto,auto;background-repeat:repeat,no-repeat,repeat,no-repeat}
+html[data-theme] body{background-attachment:scroll;background-color:var(--theme-bg);background-size:640px 480px,auto,640px auto,auto;background-repeat:repeat,no-repeat,repeat,no-repeat}
 html[data-theme] .brand-symbol{width:38px;height:38px;background:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI3NTAiIGhlaWdodD0iMTAwMCIgdmlld0JveD0iMCAwIDc1MCAxMDAwIj48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgtMjMwIC0xMjUpIj48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgyNSAxNikiPjxwYXRoIGZpbGw9IiNlMmUwZTEiIGQ9Ik01ODggMzQ0IFE1OTggMjQ3IDU5OCAyMDkgQzU5OCAxODMgNTkwIDE2OSA1NzUgMTUxIEM1NjQgMTM4IDYwNiAxMzEgNjI3IDEzMSBDNjQ4IDEzMSA2OTAgMTM4IDY3OSAxNTEgQzY2NCAxNjkgNjU2IDE4MyA2NTYgMjA5IFE2NTYgMjQ3IDY2NiAzNDQgWiIvPjxwYXRoIGZpbGw9IiNlMmUwZTEiIGQ9Ik01NzQgMzUzIEw1ODAgNzMxIEM1ODEgNzg3IDU2OSA4MDggNTQ5IDgzNSBRNjA4IDkyMyA2MjcgMTAyMCBRNjQ2IDkyMyA3MDUgODM1IEM2ODUgODA4IDY3MyA3ODcgNjc0IDczMSBMNjgwIDM1MyBaIi8+PHBhdGggZmlsbD0iIzBlMGUwZSIgZD0iTTYyMSAzNjAgUTYxMyA1NjYgNjIwIDgxNyBBMjQgMjQgMCAwIDAgNjE4IDg2MiBMNjI3IDEwMTkgTDYzNiA4NjIgQTI0IDI0IDAgMCAwIDYzNCA4MTcgUTY0MSA1NjYgNjMzIDM2MCBaIi8+PHBhdGggZmlsbD0iI2ZiMzE1MiIgZD0iTTg5OSAzMzcgQzc3NiAzNzMgNzA0IDMyOSA2MjkgMzI5IEM0MDUgMzI5IDI1NiA0OTkgMjU2IDY4NyBDMjU2IDg4OCA0MzkgMTA5MSA2MzkgMTA5MSBDNzUxIDEwOTEgODU1IDEwMzggOTI3IDk1NSBDODU1IDEwMjIgNzYyIDEwNjUgNjY1IDEwNjUgQzQ4MSAxMDY1IDMyMiA4NTkgMzIyIDY4OCBDMzIyIDUwOSA0NTkgMzc1IDYxNiAzNzIgQzcwNSAzNzAgNzk5IDM4OSA4OTkgMzM3IFoiLz48L2c+PC9nPjwvc3ZnPg==") center/contain no-repeat}
 html[data-theme] .brand-symbol::before,html[data-theme] .brand-symbol::after{display:none}
 html[data-theme] .site-header{background:#100d10f5;box-shadow:0 4px 18px #0006;border-bottom:1px solid #632031}
@@ -539,7 +539,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 <header class="site-header"><div class="header-inner">
   <a class="brand" href="#home" aria-label="Red Caliber home"><span class="brand-symbol" aria-hidden="true"><span></span></span><span class="brand-wordmark" id="title">Red Caliber</span></a>
   <nav aria-label="Main navigation"><a href="#studio">Question Studio</a><a href="#sessionSetup">Exam setup</a><a href="#stats">Progress</a></nav>
-  <div class="theme-selector"><label for="appTheme">Theme</label><select id="appTheme" aria-label="Visual theme"><option value="crimson">Exam Riot</option><option value="gold">Caliber Seal</option><option value="violet">Red Fault</option></select></div>
+  <div class="theme-selector"><label for="appTheme">Theme</label><select id="appTheme" aria-label="Visual theme"><option value="crimson">Exam Riot</option><option value="gold">Caliber Seal</option><option value="violet" selected>Red Fault</option></select></div>
 </div></header>
 <main id="home">
   <section class="hero" aria-labelledby="heroTitle">
@@ -554,7 +554,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     <div class="upload-picker">
       <label for="lectureFiles">Upload your question bank</label>
       <input type="file" id="lectureFiles" multiple accept=".pdf,.docx,.pptx,.xlsx,.csv,.txt,.md,.json,.png,.jpg,.jpeg,.webp,.bmp,.tif,.tiff">
-      <span class="note">PDF (including scanned pages), DOCX, PPTX, XLSX, CSV, TXT, JSON and images · 30 MB per file, up to 350 PDF pages</span>
+      <span class="note">PDF (including scanned pages), DOCX, PPTX, XLSX, CSV, TXT, JSON and images · 60 MB per file, up to 350 PDF pages</span>
     </div>
     <div class="toolbar"><div class="field"><label for="ocrLang">Scanned document language</label><select id="ocrLang"><option value="eng">English</option><option value="ara">Arabic</option><option value="eng+ara">English + Arabic</option></select></div></div>
     <div id="uploadStatus" class="upload-state" role="status" aria-live="polite">Select a file to begin.</div>
@@ -659,6 +659,35 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   <section id="report" class="card hidden"></section>
   <footer class="note" id="footer"></footer>
 </main>
+<script>
+/* Default to Red Fault on entry. Exam Riot is a temporary exam-session theme. */
+(function() {
+ const select=document.getElementById('appTheme');
+ const valid=['crimson','gold','violet'];
+ let preferred='violet', examActive=false;
+ function apply(value) {
+   if(!valid.includes(value))return;
+   document.documentElement.dataset.theme=value;
+   select.value=value;
+ }
+ apply(preferred);
+ select.addEventListener('change',()=>{
+   if(!examActive)preferred=select.value;
+   apply(select.value);
+ });
+ window.RCTheme={
+   session(mode, finished=false) {
+     if(mode==='Exam'&&!finished){
+       examActive=true;
+       apply('crimson');
+     }else if(examActive){
+       examActive=false;
+       apply(preferred);
+     }
+   }
+ };
+})();
+</script>
 <script>
 /* Red Caliber | session time model (clock derived from real timestamps). */
 (function(root, factory) {
@@ -843,7 +872,7 @@ PM.config = {
   function finishSession(reason='manual') {
     if(!S||S.finished)return;
     if(S.timer)S.timer=Clock.pause(S.timer);
-    S.finished=true;S.finishReason=reason;save();render();report();
+    S.finished=true;S.finishReason=reason;save();window.RCTheme.session(S.mode,true);render();report();
   }
   function checkClock() {
     if(!S||!S.timer||S.finished)return !!S?.finished;
@@ -965,7 +994,7 @@ PM.config = {
       timer = Clock.create(t.kind,t.seconds,t.onExpire);
     } catch(e){$('timerSetupMsg').textContent=e.message;return;}
     S = { ...cfg, ids: pool.map(q => q.id), pos: 0, answers: {}, skipped: [], finished: false, timer };
-    selected = null; $('timerSetupMsg').textContent=''; save(); $('report').classList.add('hidden'); $('quiz').classList.remove('hidden'); render(); return true;
+    selected = null; $('timerSetupMsg').textContent=''; save(); $('report').classList.add('hidden'); $('quiz').classList.remove('hidden'); window.RCTheme.session(S.mode); render(); return true;
   }
 
   /* ---------- 5. Rendering ---------- */
@@ -1055,8 +1084,10 @@ PM.config = {
   $('next').onclick = () => navigate(S.pos + 1);
   $('skip').onclick = () => { const id = current().id; if (!S.skipped.includes(id)) S.skipped.push(id); save(); if (S.pos < S.ids.length - 1) navigate(S.pos + 1); else render(); };
   $('flag').onclick = () => { const id = current().id; data.flags = data.flags.includes(id) ? data.flags.filter(x => x !== id) : [...data.flags, id]; save(); render(); };
+  function updateStartLabel(){ $('start').textContent = $('mode').value==='Exam'?'Start exam':'Start session'; }
+  $('mode').addEventListener('change',updateStartLabel);
   $('start').onclick = () => { if(start())$('quiz').scrollIntoView({behavior:'smooth'}); };
-  $('resume').onclick = () => { if (S) { $('quiz').classList.remove('hidden'); render(); $('quiz').scrollIntoView({ behavior: 'smooth' }); } else start(); };
+  $('resume').onclick = () => { if (S) { $('quiz').classList.remove('hidden'); window.RCTheme.session(S.mode,S.finished); render(); $('quiz').scrollIntoView({ behavior: 'smooth' }); } else start(); };
   $('finish').onclick = () => { if (!S||S.finished) return; if (Object.keys(S.answers).length < S.ids.length && !confirm('Finish with unanswered questions?')) return; finishSession('manual'); };
   $('showReport').onclick = () => { if (S?.mode === 'Exam' && !S.finished) { alert('Submit the exam before viewing corrections.'); return; } report(); };
 
@@ -1174,8 +1205,8 @@ PM.config = {
   /* ---------- 8. Go ---------- */
   if (!QUESTIONS.length) { S=null; save(); $('quiz').classList.add('hidden'); $('stats').innerHTML = '<div class="card empty-state"><strong>Your question bank is empty.</strong><span>Import existing MCQs or add questions to start a session.</span><a href="#studio">Open Question Studio</a></div>'; updateClock(); return; }
   if (S && S.ids?.length && S.ids.every(id => byId(id))) {
-    $('mode').value = S.mode; $('scope').value = S.scope; $('section').value = S.section || 'All sections';
-    $('bank').value = S.bank || 'all'; updateTopics(); $('topic').value = S.topic; $('subset').value = S.subset; $('batch').value = S.batch; render();
+    $('mode').value = S.mode; updateStartLabel(); $('scope').value = S.scope; $('section').value = S.section || 'All sections';
+    $('bank').value = S.bank || 'all'; updateTopics(); $('topic').value = S.topic; $('subset').value = S.subset; $('batch').value = S.batch; window.RCTheme.session(S.mode,S.finished); render();
   } else { S = null; start({timerOff:true}, true); }
 })();
 
@@ -1186,7 +1217,7 @@ PM.config = {
 'use strict';
 const $ = id => document.getElementById(id);
 const SOURCE_KEY = 'red-crucible-imported-sources-v1';
-const MAX_FILE_BYTES = 30 * 1024 * 1024, MAX_PAGES = 350;
+const MAX_FILE_BYTES = 60 * 1024 * 1024, MAX_PAGES = 350;
 const status = (message, type = '') => { $('uploadStatus').textContent = message; $('uploadStatus').className = 'upload-state ' + type; };
 const clean = v => String(v ?? '').trim();
 const suffix = name => name.split('.').pop().toLowerCase();
@@ -1362,7 +1393,7 @@ $('lectureFiles').addEventListener('change', async e=>{
   try {
     for(const file of files){
       try {
-        if(file.size>MAX_FILE_BYTES)throw new Error('File exceeds 30 MB.');
+        if(file.size>MAX_FILE_BYTES)throw new Error('File exceeds ' + (MAX_FILE_BYTES / 1024 / 1024) + ' MB.');
         const ext=suffix(file.name); status('Reading '+file.name+'…');
         if(ext==='json'){
           const data=JSON.parse(await file.text()), raw=Array.isArray(data)?data:data.questions;
@@ -1404,16 +1435,6 @@ try {const saved=sessionStorage.getItem('rc-new-bank');if(saved){sessionStorage.
 })();
 
 </script>
-<script>
-(function() {
- const key='red-caliber-public-theme-v2', select=document.getElementById('appTheme');
- const valid=['crimson','gold','violet'];
- let theme='violet';
- try {const stored=localStorage.getItem(key); if(valid.includes(stored))theme=stored;} catch(e){}
- const query=new URLSearchParams(location.search).get('theme');if(valid.includes(query))theme=query;
- function apply(value){if(!valid.includes(value))return;document.documentElement.dataset.theme=value;select.value=value;try{localStorage.setItem(key,value);}catch(e){}}
- apply(theme);select.addEventListener('change',()=>apply(select.value));
-})();
-</script>
+
 </body>
 </html>
