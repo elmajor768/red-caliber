@@ -1286,6 +1286,18 @@ function pdfTextWithHeadings(items) {
     return (title?'# ':'')+t;
   }).join('\n');
 }
+function stripRunningHeaders(pages){
+  if(pages.length<3)return pages.join('\n\n');
+  const count=new Map();
+  const rows=pages.map(page=>page.split('\n'));
+  const eligible=t=>t.length>=10&&!/^(?:#|[QS]\s*\d|\d+\s*[.):]|[A-F]\s*[).:\-]|(?:slide\s+)?answer|essay|written|short[- ]answer|chapter|section|topic)/i.test(t);
+  for(const page of rows){
+    const edges=new Set([page[1],page.at(-1)].filter(Boolean).map(t=>t.trim()).filter(eligible));
+    for(const t of edges)count.set(t,(count.get(t)||0)+1);
+  }
+  const repeated=new Set([...count].filter(([,n])=>n>=3&&n>=pages.length*.5).map(([t])=>t));
+  return rows.map(page=>page.filter((line,i)=>!((i===1||i===page.length-1)&&repeated.has(line.trim()))).join('\n')).join('\n\n');
+}
 async function extractPDF(file) {
   const pdfjs = await getPdfReader();
   const doc = await pdfjs.getDocument({data: new Uint8Array(await file.arrayBuffer()), isEvalSupported:false}).promise;
@@ -1312,7 +1324,7 @@ async function extractPDF(file) {
       p.cleanup();
       if(i%4===0)await yieldUI();
     }
-    return pages.join('\n\n');
+    return stripRunningHeaders(pages);
   } finally { if (worker) await worker.terminate(); await doc.destroy(); }
 }
 async function extractImage(file) {
@@ -1414,24 +1426,47 @@ function renderPreviewPage(){
 }
 $('previewPrev').onclick=()=>{if(previewPage>0){previewPage--;renderPreviewPage();}};
 $('previewNext').onclick=()=>{if((previewPage+1)*40<generated.length){previewPage++;renderPreviewPage();}};
+function optionParts(line,expected){
+  const markers=[...line.matchAll(/(?:^|\s)\(?([A-Fa-f])\s*[).:\-]\s*/g)];
+  const selected=[];
+  for(const m of markers){
+    const idx='ABCDEF'.indexOf(m[1].toUpperCase());
+    if(idx===expected+selected.length)selected.push(m);
+  }
+  if(selected.length<2)return null;
+  const first=selected[0],prefix=line.slice(0,first.index).trim();
+  const options=selected.map((m,i)=>line.slice(m.index+m[0].length,selected[i+1]?.index??line.length).trim());
+  return options.every(Boolean)?{prefix,options}:null;
+}
 // Preserve chapter headings, question types and original answer keys.
 function extractExisting(text) {
   const lines=text.split(/\r?\n/).map(x=>x.trim()).filter(x=>x&&!/^\[(?:Page|Slide|Sheet) \d+\]$/i.test(x));
   const valid=[], skipped=[], sections=[];
-  let section=null,q=null,inKey=false,topic='General';
-  const begin=name=>{section={name,questions:[],keys:new Map()};sections.push(section);topic='General';inKey=false;};
+  let section=null,q=null,inKey=false,topic='General',bulletId=0,bulletMode=false;
+  const begin=name=>{section={name,questions:[],keys:new Map()};sections.push(section);topic='General';inKey=false;bulletMode=false;};
   const flush=()=>{if(q){section.questions.push(q);q=null;}};
   const append=(a,b)=>a.endsWith('-')?a+b:a+(a?' ':'')+b;
   const headOf=line=>line.match(/^(Q(?:uestion)?|S)\s*(\d+)\s*(?:[.):\-]\s*)?(.*)$/i)||line.match(/^()([1-9]\d{0,3})\s*[.):\-](?:\s+|$)(.*)$/);
   const isTitle=line=>line.length<=100&&!/\bpage(?:\s+\d+)?$/i.test(line)&&/^[\p{L}]/u.test(line)&&!/[?!.;]$/.test(line)&&!/^([A-F])\s*[).:\-\s]|^(?:source|answer|key|explanation|rationale|tip)\s*[:\-]|^(?:slide )?answer\s*key/i.test(line)&&line.split(/\s+/).length<=10;
   for(let i=0;i<lines.length;i++){
-    const line=lines[i], next=lines[i+1]||'';
+    const line=lines[i], next=lines[i+1]||'', plain=line.replace(/^#{1,3}\s+/, '');
     if(/^\[[^\]]+\.[^\]]+\]$/.test(line)){flush();begin('Imported questions');continue;}
     if(!section)begin('Imported questions');
-    if(/^(?:slide\s+)?(?:answer\s*key|answers|correct answers)\s*:?$/i.test(line)){flush();inKey=true;continue;}
-    if(/^slide questions\b/i.test(line)){flush();inKey=false;topic='Slide questions';continue;}
-    if(/^(?:written(?: theory)?|short[- ]answer|essay|long[- ]answer|clinical case|multiple choice|MCQ)\s*(?:questions?|section)?\s*:?$/i.test(line)){
-      flush();topic=line.replace(/:$/,'');inKey=false;continue;
+    if(/^(?:slide\s+)?(?:answer\s*key|answers|correct answers)(?:\s+(?:of|for|to|on)\s+.+)?\s*:?$/i.test(plain)){flush();inKey=true;bulletMode=false;continue;}
+    if(/^slide questions\b/i.test(plain)){flush();inKey=false;topic='Slide questions';continue;}
+    if(/^(?:written(?: theory)?|short[- ]answer|essay|long[- ]answer|clinical case)\s*(?:questions?|section)?(?:\s+(?:on|of|for)\s+.+)?\s*:?$/i.test(plain)){
+      flush();if(/\b(?:on|of|for)\b/i.test(plain))begin(plain);
+      topic=plain.replace(/:$/,'');inKey=false;bulletMode=true;continue;
+    }
+    if(/^(?:multiple choice|MCQs?)\s*(?:questions?|section)?(?:\s+(?:on|of|for)\s+.+)?\s*:?$/i.test(plain)){
+      flush();if(/\b(?:on|of|for)\b/i.test(plain))begin(plain);topic='MCQs';inKey=false;bulletMode=false;continue;
+    }
+    if(bulletMode&&/^[\u25c6\u2756\uf076]?\s*(?:other important questions|important questions)\s*[:\-]*$/i.test(plain)){
+      flush();topic=plain.replace(/^[\u25c6\u2756\uf076]\s*/, '').replace(/\s*[:\-]+$/,'');continue;
+    }
+    const bullet=line.match(/^[•●▪◦\uf0b7\u2022]\s*(.+)$/);
+    if(bulletMode&&bullet){
+      flush();q={id:'W'+(++bulletId),stem:bullet[1],options:[],key:'',explanation:'',source:section.name,section:section.name,topic,mode:'stem',bullet:true};continue;
     }
     const marked=line.match(/^(#{1,3})\s+(.+)$/), labelled=line.match(/^(?:chapter|section|unit|topic)(?:\s+(?:\d+|[IVX]+)(?:\s*[:.\-–])?|\s*[:.\-–])(?:\s+.*)?$/i);
     const heading=(marked?marked[2]:labelled?line:null)||(/^\d+\s+(?:MCQs?|questions)\b/i.test(next)&&!headOf(line)?line:null)||
@@ -1447,25 +1482,30 @@ function extractExisting(text) {
       // A question appearing after an answer table may start an unlabelled next group. Never cross-match keys.
       const h=headOf(line);
       if(h&&h[3]&&!/^(?:[A-F]|[—–-])(?:\s|$)/i.test(h[3])){begin('Imported questions · next group');i--;continue;}
-      for(const m of line.matchAll(/(?:^|\s)(Q(?:uestion)?|S)?\s*(\d+)\s*[:.)\-]?\s*([A-F]|[—–-])(?=\s|$)/gi)){
-        const id=(m[1]?.toUpperCase().startsWith('S')?'S':'Q')+Number(m[2]),key=m[3].toUpperCase();
+      const matches=[...line.matchAll(/(?:^|\s)(Q(?:uestion)?|S)?\s*(\d+)\s*[:.)\-]?\s*([A-F]|[—–-])(?=\s|$)/gi)];
+      for(let j=0;j<matches.length;j++){
+        const m=matches[j],id=(m[1]?.toUpperCase().startsWith('S')?'S':'Q')+Number(m[2]);
+        const extra=line.slice(m.index+m[0].length,matches[j+1]?.index??line.length).trim();
+        const key=extra?'':m[3].toUpperCase();
         if(section.keys.has(id)&&section.keys.get(id)!==key)section.keys.set(id,'');
         else section.keys.set(id,key);
       }
       continue;
     }
     const head=headOf(line);
+    if(head&&q?.bullet&&!head[1]){q.stem=append(q.stem,line);continue;}
     if(head){
       flush();
       const tail=head[3].trim(), note=/^(?:IMPORTANT|NOX\b.*|College quiz)$/i.test(tail)?tail:'';
       const id=(head[1]?.toUpperCase().startsWith('S')?'S':'Q')+Number(head[2]);
-      q={id,stem:note?'':tail,options:[],key:'',explanation:'',source:section.name+' · '+id+(note?' · '+note:''),section:section.name,topic:topic==='General'?(id.startsWith('S')?'Slide questions':'General'):topic,mode:'stem'};continue;
+      const parts=note?null:optionParts(tail,0);
+      q={id,stem:note?'':parts?parts.prefix:tail,options:parts?parts.options:[],key:'',explanation:'',source:section.name+' · '+id+(note?' · '+note:''),section:section.name,topic:topic==='General'?(id.startsWith('S')?'Slide questions':'General'):topic,mode:parts?'option':'stem'};continue;
     }
     if(!q)continue;
     const ans=line.match(/^(?:correct\s+answer|model\s+answer|answer|key)\s*[:\-]\s*(.*)$/i);
     if(ans){
       const a=ans[1].trim(), letter=a.match(/^\(?([A-F])(?:\b|\))/i);
-      if(q.options.length){if(letter)q.key=letter[1].toUpperCase();q.mode='answer';}
+      if(q.options.length){if(letter&&!/(?:\bor\b|\bAND\b|[/?])/i.test(a))q.key=letter[1].toUpperCase();q.mode='answer';}
       else if(!/^(?:null|none|n\/a|no answer|[-—–])?$/i.test(a)){q.explanation=append(q.explanation,a);q.mode='explanation';}
       else q.mode='answer';
       continue;
@@ -1473,8 +1513,13 @@ function extractExisting(text) {
     const source=line.match(/^Source\s*:\s*(.+)$/i);if(source){q.source+=' · '+source[1];continue;}
     const exp=line.match(/^(?:explanation|rationale|tip)\s*[:\-]\s*(.*)$/i);
     if(exp){q.explanation=append(q.explanation,exp[1]);q.mode='explanation';continue;}
-    const opt=line.match(/^\(?([A-F])(?:\s*[).:\-]\s*|\s+)(.+)$/);
-    if(opt&&'ABCDEF'.indexOf(opt[1])===q.options.length && !(q.options.length===0&&!q.stem)&&q.mode!=='explanation'&&q.mode!=='answer'){
+    const parts=!q.bullet&&q.mode!=='explanation'&&q.mode!=='answer'?optionParts(line,q.options.length):null;
+    if(parts){
+      if(parts.prefix){if(q.options.length)q.options[q.options.length-1]=append(q.options.at(-1),parts.prefix);else q.stem=append(q.stem,parts.prefix);}
+      q.options.push(...parts.options);q.mode='option';continue;
+    }
+    const opt=line.match(/^\(?([A-Fa-f])\s*[).:\-]\s*(.+)$/)||line.match(/^([A-F])\s+(.+)$/);
+    if(!q.bullet&&opt&&'ABCDEF'.indexOf(opt[1].toUpperCase())===q.options.length && !(q.options.length===0&&!q.stem)&&q.mode!=='explanation'&&q.mode!=='answer'){
       q.options.push(opt[2]);q.mode='option';continue;
     }
     if(q.mode==='stem')q.stem=append(q.stem,line);
