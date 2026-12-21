@@ -554,7 +554,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     <div class="upload-picker">
       <label for="lectureFiles">Upload your question bank</label>
       <input type="file" id="lectureFiles" multiple accept=".pdf,.docx,.pptx,.xlsx,.csv,.txt,.md,.json,.png,.jpg,.jpeg,.webp,.bmp,.tif,.tiff">
-      <span class="note">PDF (including scanned pages), DOCX, PPTX, XLSX, CSV, TXT, JSON and images · 30 MB per file, up to 100 PDF pages</span>
+      <span class="note">PDF (including scanned pages), DOCX, PPTX, XLSX, CSV, TXT, JSON and images · 30 MB per file, up to 350 PDF pages</span>
     </div>
     <div class="toolbar"><div class="field"><label for="ocrLang">Scanned document language</label><select id="ocrLang"><option value="eng">English</option><option value="ara">Arabic</option><option value="eng+ara">English + Arabic</option></select></div></div>
     <div id="uploadStatus" class="upload-state" role="status" aria-live="polite">Select a file to begin.</div>
@@ -1186,7 +1186,7 @@ PM.config = {
 'use strict';
 const $ = id => document.getElementById(id);
 const SOURCE_KEY = 'red-crucible-imported-sources-v1';
-const MAX_FILE_BYTES = 30 * 1024 * 1024, MAX_PAGES = 100;
+const MAX_FILE_BYTES = 30 * 1024 * 1024, MAX_PAGES = 350;
 const status = (message, type = '') => { $('uploadStatus').textContent = message; $('uploadStatus').className = 'upload-state ' + type; };
 const clean = v => String(v ?? '').trim();
 const suffix = name => name.split('.').pop().toLowerCase();
@@ -1223,7 +1223,7 @@ async function extractPDF(file) {
   const doc = await pdfjs.getDocument({data: new Uint8Array(await file.arrayBuffer()), isEvalSupported:false}).promise;
   let worker, pages = [];
   try {
-    if (doc.numPages > MAX_PAGES) throw new Error('PDF has ' + doc.numPages + ' pages. Split it into files of 100 pages or fewer.');
+    if (doc.numPages > MAX_PAGES) throw new Error('PDF has ' + doc.numPages + ' pages. Split it into files of ' + MAX_PAGES + ' pages or fewer.');
     for (let i=1; i<=doc.numPages; i++) {
       status('Reading ' + file.name + ' · page ' + i + ' / ' + doc.numPages);
       const p = await doc.getPage(i), raw = await p.getTextContent();
